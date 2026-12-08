@@ -40,7 +40,7 @@ without the chat history.
 | F2 | **gtk2 problems handler (#46 PR, issue #45) no longer needed** | Locked `pkgs/by-name/lu/lutris/package.nix` has no `gtk2`; evaluating the toplevel prints no gtk2 warning (only two `stdenv.isLinux`/`isDarwin` deprecation warnings from some input). |
 | F3 | **`modules/home/programs/gh.nix` was never imported**, and its values disagree with reality | `git log -S` finds no import ever. It sets `git_protocol = "ssh"`, `editor = "vscode"`, `gitCredentialHelper.enable`. Reality: `~/.config/gh/config.yml` has `git_protocol: https`, no editor; `origin` is https; `credential.helper = !gh auth git-credential` is set only in this repo's `.git/config` (imperative). |
 | F4 | `hyprpolkitagent` installed, never started | System package; nothing enables its unit (#33, open, low). |
-| F5 | `networkmanagerapplet` installed, never started | Nothing runs `nm-applet`; the caelestia 2.5.0 package has no reference to `nm-applet` or `nm-connection-editor`. `nmcli`/`nmtui` ship with NetworkManager. |
+| F5 | ~~`networkmanagerapplet` installed, never started~~ **Corrected in review:** it runs at every login | The package ships `/etc/xdg/autostart/nm-applet.desktop`; systemd's xdg-autostart generator runs it as `app-nm\x2dapplet@autostart.service` (NetworkManager secret agent + notifications). The survey only looked for explicit launches. Kept (D13). |
 | F6 | `kitty` installed twice | `modules/system/packages.nix` and HM `programs.kitty.enable`. |
 | F7 | caelestia notes are stale, and **the 24-hour clock setting is ignored** | nixpkgs ships caelestia-shell **2.5.0** / caelestia-cli 1.1.3. 2.5.0 replaced `services.useTwelveHourClock` (bool) with `services.clockFormat` (`"Auto"` / `"TwelveHour"` / `"TwentyFourHour"`; `plugin/src/Caelestia/Config/serviceconfig.hpp`, `enums.hpp`); the old key is no longer read, so `Auto` + en_US gives a 12-hour clock again (#26 regressed). 2.5.0's default `launcher.actions` (`launcherconfig.hpp`) equal ours except Calculator's description ("Do simple maths equations (powered by Qalc)") and our deliberate Sleep → `suspend`. Its default `general.apps.audio` is already `pwvucontrol`. Comments and CLAUDE.md say 2.3.0; the "Failed to save config" toast note is obsolete (fixed in 2.4.0). Every other key we set still exists in 2.5.0. |
 | F8 | **#32 still broken**: router DNS is in use | NetworkManager at boot 2026-12-07 21:05: `unknown key 'ipv4.ignore-auto-dns' in section [connection]` (same for ipv6). CLAUDE.md's "router's DNS is deliberately ignored" is false. |
@@ -71,7 +71,7 @@ without the chat history.
 | D10 | Username stays hard-coded `jftx`; no custom option | a `my.user` option | One user; a homelab would reuse it. Revisit with the second host. |
 | D11 | `rb`/`trb` aliases move unchanged into `core/shell.nix` (including `#blackgarden` and the `hyprctl`/caelestia chain) | split per host now | Changing alias text changes `.bashrc`, which breaks the pure-move check. Split when the homelab arrives (§4). |
 | D12 | Lua moves to `modules/desktop/hyprland/hypr/`; only comments that name old paths change | leave Lua where it is | It belongs with the module that links it. |
-| D13 | Phase 0 removes `hyprpolkitagent` and `networkmanagerapplet` (F4, F5) and the system `kitty` (F6) | start the polkit agent now (fix #33) | #33 stays open and comes back as `desktop/polkit.nix` when wanted. Nothing uses the applet. |
+| D13 | Phase 0 removes `hyprpolkitagent` (F4) and the system `kitty` package (F6), keeping `kitty.terminfo` in the system profile; **`networkmanagerapplet` stays** (F5 corrected in the branch review) | remove the applet too; start the polkit agent now (fix #33) | #33 stays open and comes back as `desktop/polkit.nix` when wanted. The applet is live (NM secret agent); removing it is jftx's call, not a cleanup. `kitty.terminfo` keeps `xterm-kitty` for root shells (`su -`, `run0`) started from kitty. |
 | D14 | caelestia `launcher.actions` is re-based on the **2.5.0** upstream defaults, keeping the one deliberate deviation (Sleep → `suspend`) | keep the 2.3.0 copy | The original intent was "stock list verbatim except Sleep". |
 | D15 | Historical docs (`docs/superpowers/*`, `docs/plans/*`) are not rewritten; CLAUDE.md is updated fully; auto-memory files that name old paths are updated | rewrite old specs | Specs are dated records. |
 | D16 | **Delete `gh.nix`** (jftx, §5 Q1) | switch it on with values matching today's https setup | It was never imported, so deleting it changes nothing that runs. jftx doesn't need declarative gh config now. The `gh` package stays (`apps/dev.nix`); its login and this repo's credential helper keep working as configured by hand. |
@@ -81,7 +81,7 @@ without the chat history.
 ### 3.1 Phase 0 — cleanup PR (`chore/layout-cleanup`)
 
 0. **First commit: `nix flake update`** on the branch (avoids a local `rb` rolling nixpkgs back, §1.1). Re-verify F1/F2 against the new lock. This commit is the **baseline** for the closure check below, so version bumps from the update don't hide the cleanup's own changes.
-1. `modules/system/packages.nix`: `codex` back to plain `codex` (closes #48); remove `hyprpolkitagent`, `networkmanagerapplet`, `kitty`.
+1. `modules/system/packages.nix`: `codex` back to plain `codex` (closes #48); remove `hyprpolkitagent` and `kitty`; add `kitty.terminfo` (D13).
 2. `modules/system/nix.nix`: remove the `nixpkgs.config.problems.handlers."gtk+".broken` line and its comment.
 3. `git rm modules/home/programs/gh.nix` (D16). No closure change: it was never imported.
 4. `modules/home/desktop/caelestia.nix`: `services.useTwelveHourClock = false` → `services.clockFormat = "TwentyFourHour"` (restores #26); re-base `launcher.actions` on the 2.5.0 defaults (D14: only Calculator's description changes); replace "2.3.0" in comments, including the stale `audio` default note.
@@ -89,7 +89,7 @@ without the chat history.
 6. CLAUDE.md: drop the 2.3.0 toast note; fix the #32 sentence to say the setting is currently ineffective (link #32).
 7. Add this spec and the implementation plan.
 
-**Expected closure change** (`nix store diff-closures` baseline commit → branch head): `hyprpolkitagent` and `networkmanagerapplet` (+ their now-unused deps) removed; codex same version, different store path; kitty stays (HM). Anything else is unexpected. `nix build --dry-run` must list codex under "will be fetched", not "will be built".
+**Expected closure change** (`nix store diff-closures` baseline commit → branch head): `hyprpolkitagent` removed; codex same version, different store path; kitty stays (Home Manager). Anything else is unexpected. `nix build --dry-run` must list codex under "will be fetched", not "will be built". Against the *running* system a local `rb` also adds command-not-found + `programs.sqlite` (§4).
 
 **Activation:** `rb` (no `login.nix` change). Then check: the bar, dashboard and lock-screen clocks are 24-hour; the terminal keybind and caelestia still open kitty (it now comes only from the per-user profile), `codex --version` works. Merge before the next Monday auto-upgrade (it builds `main`; an unmerged activation is reverted).
 
@@ -112,7 +112,7 @@ modules/core/
   shell.nix                                systemPackages vim wget curl unzip btop tree;
                                            HM: programs.bash (aliases, SSH_AUTH_SOCK, TZDIR), programs.git, services.ssh-agent
 modules/desktop/
-  default.nix                              imports the files below; systemPackages nautilus celluloid;
+  default.nix                              imports the files below; systemPackages nautilus celluloid networkmanagerapplet;
                                            HM: home.sessionVariables.NIXOS_OZONE_WL, xdg.mimeApps.enable
   hyprland/default.nix                     programs.hyprland {enable, xwayland, withUWSM};
                                            HM: xdg.configFile."hypr" = {source = ./hypr; recursive = true;}
@@ -123,7 +123,7 @@ modules/desktop/
                                            programs.caelestia, CAELESTIA_WALLPAPERS_DIR, home.packages pwvucontrol cliphist ddcutil libnotify,
                                            cliphist-wipe unit, swappy config, programs.bash.initExtra colour replay
   theme.nix                                programs.dconf.enable; HM: gtk, qt, pointerCursor, papirus, darkly
-  kitty.nix                                HM: programs.kitty
+  kitty.nix                                systemPackages kitty.terminfo; HM: programs.kitty
   audio.nix                                = system/audio.nix
   fonts.nix                                = system/fonts.nix (../../fonts/anthropic stays valid: same depth)
 modules/apps/
@@ -221,7 +221,7 @@ Commit granularity inside each PR; comment wording; the exact orphan-check scrip
 - #33 polkit agent (would be `desktop/polkit.nix`); #31 greeter polish; #9 vscodium.
 - When the homelab arrives: split `rb`/`trb` per host, decide on a user option, revisit dendritic.
 - Moving user-facing packages from system to home (CLAUDE.md preference), deliberately and outside the pure move.
-- Is the `pnpm` `allowInsecurePredicate` (since `311cc09`) still needed? Find the source of the `stdenv.isLinux`/`isDarwin` deprecation warnings.
+- Is the `pnpm` `allowInsecurePredicate` (since `311cc09`) still needed? Find the source of the `stdenv.isLinux`/`isDarwin` deprecation warnings.\n- **command-not-found flips weekly.** The lock pins nixpkgs as the releases.nixos.org tarball (ships `programs.sqlite`, so command-not-found is on), while `system.autoUpgrade` overrides nixpkgs with `github:NixOS/nixpkgs/nixos-unstable` (no `programs.sqlite`, so it is off). Every local `rb` turns it on and every Monday run turns it off. Fix by pointing the override at the same channel tarball, or by setting `programs.command-not-found.enable` explicitly.
 
 ## 5. Questions resolved with jftx
 

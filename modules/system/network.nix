@@ -9,8 +9,11 @@
   # DNS: systemd-resolved talking DNS-over-TLS to Quad9 (no logging, blocks
   # known-malicious domains, DNSSEC-validating). Strict DoT — never falls back
   # to plaintext. "~." routes every query to these global servers instead of
-  # the per-link router DNS, and NetworkManager stops importing the DHCP
-  # servers at all, so the router (which speaks no TLS) is never consulted.
+  # the per-link router DNS. The intent is that NetworkManager stops importing
+  # the DHCP servers too, so the router (which speaks no TLS) is never
+  # consulted -- but NetworkManager rejects the ignore-auto-dns keys below
+  # ("unknown key ... in section [connection]"), so the router's DNS still
+  # lands on the wired link until #32 is fixed.
   # Cost: LAN hostnames handed out by the router no longer resolve — mDNS
   # (.local) still does via resolved.
   services.resolved = {

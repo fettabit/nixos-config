@@ -24,6 +24,8 @@
 
 ## Verification kit (used by every task)
 
+Shell state does not persist between tool calls: start every command block with these assignments.
+
 ```bash
 V=/tmp/feature-layout; mkdir -p "$V"
 F=nixosConfigurations.blackgarden
@@ -39,6 +41,9 @@ HF=$F.config.home-manager.users.jftx.home-files
 git add -A && nix flake check
 nix build ".#$TOP" -o "$V/p1-head"
 nix store diff-closures "$V/p1-base" "$V/p1-head"     # Expected: no output at all
+nix run ".#$F.pkgs.nix-diff" -- "$(nix-store -q --deriver "$V/p1-base")" "$(nix-store -q --deriver "$V/p1-head")" > "$V/nix-diff.txt"
+# Expected: only list-order differences. diff-closures hides same-version
+# changes under 8 KiB, so a dropped setting shows up only here.
 ```
 
 ## Review Focus
@@ -53,7 +58,7 @@ nix store diff-closures "$V/p1-base" "$V/p1-head"     # Expected: no output at a
 
 ## Phase 0 — cleanup (`chore/layout-cleanup`, issue #50)
 
-The branch already exists and carries the spec (fc946e4, a557287) and this plan.
+The branch already exists and carries the spec and this plan.
 
 ### Task 1: Refresh the lock and record the baseline
 
@@ -72,20 +77,20 @@ The branch already exists and carries the spec (fc946e4, a557287) and this plan.
 ### Task 2: Remove workarounds and dead packages
 
 **Files:**
-- Modify: `modules/system/packages.nix` (codex override block + its TEMPORARY comment; `hyprpolkitagent`; `networkmanagerapplet`; `kitty`)
+- Modify: `modules/system/packages.nix` (codex override block + its TEMPORARY comment; `hyprpolkitagent`; `kitty` → `kitty.terminfo`). Review correction: `networkmanagerapplet` stays (spec F5/D13).
 - Modify: `modules/system/nix.nix` (the `problems.handlers."gtk+".broken` line + its 4-line comment)
 - Modify: `modules/system/hardening.nix` (rp_filter comment)
 - Delete: `modules/home/programs/gh.nix`
 
 **Interfaces:** Consumes `$V/p0-base`. Produces `$V/p0-head`.
 
-- [ ] **Step 1:** In `packages.nix` replace the `(codex.overrideAttrs …)` block and its comment with `codex`; delete the `hyprpolkitagent`, `networkmanagerapplet` and `kitty` entries.
+- [ ] **Step 1:** In `packages.nix` replace the `(codex.overrideAttrs …)` block and its comment with `codex`; delete the `hyprpolkitagent` and `kitty` entries; add `kitty.terminfo` with a comment.
 - [ ] **Step 2:** In `nix.nix` delete the gtk2 handler and its comment.
 - [ ] **Step 3:** In `hardening.nix` rewrite "(strict reverse-path filtering; single NIC, no VPN routing)": Proton's kill-switch fwmark policy routing coexists with strict rp_filter.
 - [ ] **Step 4:** `git rm modules/home/programs/gh.nix`.
 - [ ] **Step 5:** `git add -A && nix flake check` → exit 0.
 - [ ] **Step 6:** `nix build ".#$TOP" --dry-run 2>&1 | grep -i codex` → codex appears only under "will be fetched" (or not at all), never as a `.drv` to build.
-- [ ] **Step 7:** `nix build ".#$TOP" -o "$V/p0-head" && nix store diff-closures "$V/p0-base" "$V/p0-head"` → only removals: `hyprpolkitagent`, `networkmanagerapplet` and deps only they used (e.g. `libnma`). No additions, no version changes. `kitty` must not appear (still installed by Home Manager).
+- [ ] **Step 7:** `nix build ".#$TOP" -o "$V/p0-head" && nix store diff-closures "$V/p0-base" "$V/p0-head"` → only removals: `hyprpolkitagent` (after the review correction). No additions, no version changes. `kitty` must not appear (still installed by Home Manager).
 - [ ] **Step 8:** Commit `chore: drop codex/gtk2 workarounds and unused packages (#48, #50)`.
 
 ### Task 3: caelestia 2.5.0 settings
@@ -113,7 +118,7 @@ The branch already exists and carries the spec (fc946e4, a557287) and this plan.
 
 - [ ] **Step 1:** `trb` → builds.
 - [ ] **Step 2:** `git push -u origin chore/layout-cleanup`; `gh pr create` titled `Feature layout phase 0: cleanup before the move`; body: summary, `Closes #48`, `Closes #50`, `Part of #52`, the Task 2 Step 7 diff-closures output, the activation checklist below.
-- [ ] **Step 3:** Ask jftx to run `rb` and paste the output, then check: bar, dashboard and lock-screen clocks show 24-hour time; `command -v kitty` → `/etc/profiles/per-user/jftx/bin/kitty` and the terminal keybind opens kitty; `codex --version` works; `systemctl --user is-active caelestia` → `active`.
+- [ ] **Step 3:** Ask jftx to run `rb` and paste the output, then check: bar, dashboard and lock-screen clocks show 24-hour time; `journalctl --user -u caelestia -b | grep 'Unknown option'` → no output; `systemctl --user is-active 'app-nm\\x2dapplet@autostart.service'` → `active`; `command -v kitty` → `/etc/profiles/per-user/jftx/bin/kitty` and the terminal keybind opens kitty; `codex --version` works; `systemctl --user is-active caelestia` → `active`.
 - [ ] **Step 4:** On jftx's OK: `gh pr merge --squash --delete-branch`; `git switch main && git pull --ff-only`.
 
 ## Phase 1 — move (`refactor/feature-layout`, issue #51)
@@ -165,9 +170,9 @@ Transitional rules for Tasks 7–11: `flake.nix` keeps `users.jftx = import ./mo
 - Delete: `modules/home/desktop/hyprland.nix`
 - Modify: `modules/system/hyprland.nix` (programs.hyprland and dconf leave; PPD and i2c stay until Task 10), `modules/system/default.nix`, `modules/system/packages.nix`, `modules/home/default.nix`, host file
 
-- [ ] **Step 1:** `desktop/default.nix`: imports `./hyprland ./login.nix ./theme.nix ./kitty.nix ./audio.nix ./fonts.nix`; `environment.systemPackages` nautilus celluloid; `home-manager.users.jftx = {home.sessionVariables.NIXOS_OZONE_WL = "1"; xdg.mimeApps.enable = true;}`.
+- [ ] **Step 1:** `desktop/default.nix`: imports `./hyprland ./login.nix ./theme.nix ./kitty.nix ./audio.nix ./fonts.nix`; `environment.systemPackages` nautilus celluloid networkmanagerapplet; `home-manager.users.jftx = {home.sessionVariables.NIXOS_OZONE_WL = "1"; xdg.mimeApps.enable = true;}`.
 - [ ] **Step 2:** `hyprland/default.nix`: `programs.hyprland` block from `system/hyprland.nix`; `home-manager.users.jftx.xdg.configFile."hypr" = {source = ./hypr; recursive = true;}` with the comment from `home/desktop/hyprland.nix`.
-- [ ] **Step 3:** `theme.nix` and `kitty.nix` become NixOS modules: their Home Manager body moves under `home-manager.users.jftx`; `theme.nix` also gets `programs.dconf.enable = true;` with its comment from `system/hyprland.nix`.
+- [ ] **Step 3:** `theme.nix` and `kitty.nix` become NixOS modules: their Home Manager body moves under `home-manager.users.jftx`; `theme.nix` also gets `programs.dconf.enable = true;` with its comment from `system/hyprland.nix`; `kitty.nix` also gets `environment.systemPackages = [pkgs.kitty.terminfo];` with its comment from `system/packages.nix`.
 - [ ] **Step 4:** Remove the moved imports from both old aggregators; add `../../modules/desktop` to the host file.
 - [ ] **Step 5:** Pure-move check → no output.
 - [ ] **Step 6:** `nix build ".#$HF" -o "$V/hf-head" && ls "$V/hf-head/.config/hypr/modules" | wc -l` → `9`, and `test -e "$V/hf-head/.config/hypr/hyprland.lua"` → exit 0.

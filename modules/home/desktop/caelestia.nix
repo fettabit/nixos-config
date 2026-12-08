@@ -37,7 +37,8 @@ in {
   # through caelestia's nexus GUI (`>settings`), which cannot save.
   programs.caelestia = {
     enable = true;
-    # nixpkgs 2.3.0; withCli = true so the CLI is on the shell's own PATH.
+    # nixpkgs build (2.5.0 as of 2026-12); withCli = true so the CLI is on
+    # the shell's own PATH.
     package = pkgs.caelestia-shell;
     systemd = {
       enable = true;
@@ -50,7 +51,7 @@ in {
         terminal = ["kitty"]; # default foot
         explorer = ["nautilus"]; # default thunar
         playback = ["celluloid"]; # default mpv
-        audio = ["pwvucontrol"]; # 2.3.0 default is pavucontrol
+        audio = ["pwvucontrol"]; # also the 2.5.0 default; kept explicit
       };
       # Screen off after 10 min; no auto-lock, no suspend (lock is ALT+L / >lock).
       general.idle.timeouts = [
@@ -66,9 +67,10 @@ in {
         commands.hibernate = ["suspend"];
         icons.hibernate = "bedtime";
       };
-      # Default is derived from the locale (en_US -> 12h); drives the bar,
-      # dashboard and lock-screen clocks together.
-      services.useTwelveHourClock = false;
+      # 2.5.0 replaced the useTwelveHourClock bool with this enum
+      # (Auto | TwelveHour | TwentyFourHour). Auto guesses from the locale
+      # (en_US -> 12h). Drives the bar, dashboard and lock-screen clocks.
+      services.clockFormat = "TwentyFourHour";
       # Desktop: audio on, battery off. Whole list — EntryList replaces.
       bar.statusIcons = [
         {
@@ -92,7 +94,7 @@ in {
           enabled = false;
         }
       ];
-      # Stock 2.3.0 list verbatim except Sleep: suspendThenHibernate -> suspend
+      # Stock 2.5.0 list verbatim except Sleep: suspendThenHibernate -> suspend
       # (same reason as the session button). The list replaces the defaults
       # wholesale; enableDangerousActions (default false) still hides
       # Shutdown/Reboot/Logout.
@@ -100,7 +102,7 @@ in {
         {
           name = "Calculator";
           icon = "calculate";
-          description = "Do simple math equations (powered by Qalc)";
+          description = "Do simple maths equations (powered by Qalc)";
           command = ["autocomplete" "calc"];
         }
         {

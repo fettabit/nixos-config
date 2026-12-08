@@ -74,7 +74,7 @@ without the chat history.
 | D13 | Phase 0 removes `hyprpolkitagent` and `networkmanagerapplet` (F4, F5) and the system `kitty` (F6) | start the polkit agent now (fix #33) | #33 stays open and comes back as `desktop/polkit.nix` when wanted. Nothing uses the applet. |
 | D14 | caelestia `launcher.actions` is re-based on the **2.5.0** upstream defaults, keeping the one deliberate deviation (Sleep → `suspend`) | keep the 2.3.0 copy | The original intent was "stock list verbatim except Sleep". |
 | D15 | Historical docs (`docs/superpowers/*`, `docs/plans/*`) are not rewritten; CLAUDE.md is updated fully; auto-memory files that name old paths are updated | rewrite old specs | Specs are dated records. |
-| D16 | **gh.nix: OPEN — see §5 Q1** | | |
+| D16 | **Delete `gh.nix`** (jftx, §5 Q1) | switch it on with values matching today's https setup | It was never imported, so deleting it changes nothing that runs. jftx doesn't need declarative gh config now. The `gh` package stays (`apps/dev.nix`); its login and this repo's credential helper keep working as configured by hand. |
 
 ## 3. Design
 
@@ -83,7 +83,7 @@ without the chat history.
 0. **First commit: `nix flake update`** on the branch (avoids a local `rb` rolling nixpkgs back, §1.1). Re-verify F1/F2 against the new lock. This commit is the **baseline** for the closure check below, so version bumps from the update don't hide the cleanup's own changes.
 1. `modules/system/packages.nix`: `codex` back to plain `codex` (closes #48); remove `hyprpolkitagent`, `networkmanagerapplet`, `kitty`.
 2. `modules/system/nix.nix`: remove the `nixpkgs.config.problems.handlers."gtk+".broken` line and its comment.
-3. `modules/home/programs/gh.nix`: per §5 Q1.
+3. `git rm modules/home/programs/gh.nix` (D16). No closure change: it was never imported.
 4. `modules/home/desktop/caelestia.nix`: re-base `launcher.actions` on the 2.5.0 defaults (D14; read them from the caelestia-dots/shell source at the tag nixpkgs packages); replace "2.3.0" in comments.
 5. `modules/system/hardening.nix`: fix the stale comment (F9).
 6. CLAUDE.md: drop the 2.3.0 toast note; fix the #32 sentence to say the setting is currently ineffective (link #32).
@@ -134,7 +134,7 @@ modules/apps/
                                            winetricks wineWow64Packages.staging vulkan-tools vulkan-loader mangohud gamescope
   dev.nix                                  systemPackages gh claude-code codex python3 stylua alejandra;
                                            HM: home.packages vscode neovim uv nodejs; mime text/plain → code.desktop,
-                                           claude-cli handler; (+ programs.gh if §5 Q1 = switch on)
+                                           claude-cli handler
   spotify.nix                              HM: imports spicetify-nix HM module; programs.spicetify
   obs.nix                                  HM: programs.obs-studio
   obsidian.nix                             HM: home.packages obsidian; mime obsidian handler
@@ -223,6 +223,6 @@ Commit granularity inside each PR; comment wording; the exact orphan-check scrip
 - Moving user-facing packages from system to home (CLAUDE.md preference), deliberately and outside the pure move.
 - Is the `pnpm` `allowInsecurePredicate` (since `311cc09`) still needed? Find the source of the `stdenv.isLinux`/`isDarwin` deprecation warnings.
 
-## 5. Open questions (for jftx)
+## 5. Questions resolved with jftx
 
-**Q1 — gh.nix.** It was never active, and as written it would switch gh's protocol to ssh (your remote is https) and make `~/.config/gh/config.yml` read-only. Options: (a) **switch it on with values matching today** (`git_protocol = "https"`, no editor, credential helper for every GitHub repo instead of only this one), in `apps/dev.nix`. Home Manager would back the current `config.yml` up to `config.yml.backup`; the login token lives in `hosts.yml`, which it doesn't touch; `gh config set` stops working (read-only file). (b) Delete it and keep gh configured by hand. Recommendation: (a).
+**Q1 — gh.nix → delete (2026-12-07).** It was never active; as written it would have switched gh to ssh while the remote and `~/.config/gh/config.yml` use https. Considered: switch it on with matching values (https, gh as credential helper for every GitHub repo, read-only `config.yml`). jftx: delete for now, not needed. Declarative gh config can come back later in `apps/dev.nix`.

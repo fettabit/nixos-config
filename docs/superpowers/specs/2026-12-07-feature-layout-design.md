@@ -1,6 +1,6 @@
 # Feature-Based Module Layout — Design
 
-**Date:** 2026-12-07 · **Status:** draft, awaiting jftx's approval · **Epic issue:** to be opened on approval (one sub-issue per PR) · **Branches:** `chore/layout-cleanup` (Phase 0; also carries this spec and the plan), `refactor/feature-layout` (Phase 1) · **Visual walkthrough:** https://claude.ai/artifact/1m6MkXZqrmQBEj8Ecx9vGn (private)
+**Date:** 2026-12-07 · **Status:** approved by jftx 2026-12-07 · **Epic:** #52 (sub-issues #50 phase 0, #51 phase 1, #32 DNS) · **Plan:** `docs/superpowers/plans/2026-12-07-feature-layout.md` · **Branches:** `chore/layout-cleanup` (Phase 0; also carries this spec and the plan), `refactor/feature-layout` (Phase 1) · **Visual walkthrough:** https://claude.ai/artifact/1m6MkXZqrmQBEj8Ecx9vGn (private)
 
 Reorganize `~/nixos` from a **layer** split (`modules/system/` vs `modules/home/`)
 to a **feature** split (`hosts/<name>/`, `modules/core/`, `modules/desktop/`,
@@ -42,7 +42,7 @@ without the chat history.
 | F4 | `hyprpolkitagent` installed, never started | System package; nothing enables its unit (#33, open, low). |
 | F5 | `networkmanagerapplet` installed, never started | Nothing runs `nm-applet`; the caelestia 2.5.0 package has no reference to `nm-applet` or `nm-connection-editor`. `nmcli`/`nmtui` ship with NetworkManager. |
 | F6 | `kitty` installed twice | `modules/system/packages.nix` and HM `programs.kitty.enable`. |
-| F7 | caelestia notes are stale | nixpkgs ships caelestia-shell **2.5.0** / caelestia-cli 1.1.3. Comments and CLAUDE.md say 2.3.0; `launcher.actions` copies the 2.3.0 defaults; the "Failed to save config" toast note is obsolete (fixed in 2.4.0). |
+| F7 | caelestia notes are stale, and **the 24-hour clock setting is ignored** | nixpkgs ships caelestia-shell **2.5.0** / caelestia-cli 1.1.3. 2.5.0 replaced `services.useTwelveHourClock` (bool) with `services.clockFormat` (`"Auto"` / `"TwelveHour"` / `"TwentyFourHour"`; `plugin/src/Caelestia/Config/serviceconfig.hpp`, `enums.hpp`); the old key is no longer read, so `Auto` + en_US gives a 12-hour clock again (#26 regressed). 2.5.0's default `launcher.actions` (`launcherconfig.hpp`) equal ours except Calculator's description ("Do simple maths equations (powered by Qalc)") and our deliberate Sleep → `suspend`. Its default `general.apps.audio` is already `pwvucontrol`. Comments and CLAUDE.md say 2.3.0; the "Failed to save config" toast note is obsolete (fixed in 2.4.0). Every other key we set still exists in 2.5.0. |
 | F8 | **#32 still broken**: router DNS is in use | NetworkManager at boot 2026-12-07 21:05: `unknown key 'ipv4.ignore-auto-dns' in section [connection]` (same for ipv6). CLAUDE.md's "router's DNS is deliberately ignored" is false. |
 | F9 | `hardening.nix` comment "single NIC, no VPN routing" is stale | Proton VPN routes through a tunnel since #34/#37. Comment only. |
 | F10 | `system.autoUpgrade.flake` hard-codes `#blackgarden` | Correct today; wrong for any second host that imports the same module. |
@@ -84,14 +84,14 @@ without the chat history.
 1. `modules/system/packages.nix`: `codex` back to plain `codex` (closes #48); remove `hyprpolkitagent`, `networkmanagerapplet`, `kitty`.
 2. `modules/system/nix.nix`: remove the `nixpkgs.config.problems.handlers."gtk+".broken` line and its comment.
 3. `git rm modules/home/programs/gh.nix` (D16). No closure change: it was never imported.
-4. `modules/home/desktop/caelestia.nix`: re-base `launcher.actions` on the 2.5.0 defaults (D14; read them from the caelestia-dots/shell source at the tag nixpkgs packages); replace "2.3.0" in comments.
+4. `modules/home/desktop/caelestia.nix`: `services.useTwelveHourClock = false` → `services.clockFormat = "TwentyFourHour"` (restores #26); re-base `launcher.actions` on the 2.5.0 defaults (D14: only Calculator's description changes); replace "2.3.0" in comments, including the stale `audio` default note.
 5. `modules/system/hardening.nix`: fix the stale comment (F9).
 6. CLAUDE.md: drop the 2.3.0 toast note; fix the #32 sentence to say the setting is currently ineffective (link #32).
 7. Add this spec and the implementation plan.
 
 **Expected closure change** (`nix store diff-closures` baseline commit → branch head): `hyprpolkitagent` and `networkmanagerapplet` (+ their now-unused deps) removed; codex same version, different store path; kitty stays (HM). Anything else is unexpected. `nix build --dry-run` must list codex under "will be fetched", not "will be built".
 
-**Activation:** `rb` (no `login.nix` change). Then check: the terminal keybind and caelestia still open kitty (it now comes only from the per-user profile), `codex --version` works. Merge before the next Monday auto-upgrade (it builds `main`; an unmerged activation is reverted).
+**Activation:** `rb` (no `login.nix` change). Then check: the bar, dashboard and lock-screen clocks are 24-hour; the terminal keybind and caelestia still open kitty (it now comes only from the per-user profile), `codex --version` works. Merge before the next Monday auto-upgrade (it builds `main`; an unmerged activation is reverted).
 
 ### 3.2 Phase 1 — target layout (`refactor/feature-layout`, branched from `main` after Phase 0 merges)
 

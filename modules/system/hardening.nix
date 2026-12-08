@@ -5,7 +5,8 @@
   # normal traffic; it only closes spoofing/redirect paths.
   boot.kernel.sysctl = {
     # Drop packets whose source address could not have arrived on this
-    # interface (strict reverse-path filtering; single NIC, no VPN routing).
+    # interface (strict reverse-path filtering). Proton VPN's kill switch
+    # routes by fwmark policy rules, which coexist with strict rp_filter.
     "net.ipv4.conf.all.rp_filter" = 1;
     "net.ipv4.conf.default.rp_filter" = 1;
     # We are not a router: neither accept nor emit ICMP redirects.
